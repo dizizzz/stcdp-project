@@ -34,8 +34,6 @@ CSV завантажити в `data/raw/`
 
 ## Запуск
 
-### 1. Підготовка даних (OLTP)
-
 ```
 docker compose up -d
 
