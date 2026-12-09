@@ -1,1 +1,2 @@
 data/raw/*.csv
+data/lake_export/*csv
