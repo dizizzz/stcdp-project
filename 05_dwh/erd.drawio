@@ -1,0 +1,49 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Star Schema (dwh)" id="dwh">
+    <mxGraphModel dx="950" dy="690" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="960" pageHeight="690">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="Star Schema · PostgreSQL / dwh" style="text;html=1;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="24" y="22" width="900" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="customer" value="&lt;b&gt;dim_customer · SCD 2&lt;/b&gt;&lt;hr&gt;PK customer_key&lt;br&gt;customer_unique_id&lt;br&gt;customer_name&lt;br&gt;customer_gender&lt;br&gt;customer_age&lt;br&gt;customer_zip_code_prefix&lt;br&gt;customer_city&lt;br&gt;customer_state&lt;br&gt;customer_segment&lt;br&gt;valid_from&lt;br&gt;valid_to" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=5;fontSize=16;fillColor=#eaf3fd;strokeColor=#527eaa;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="24" y="78" width="269" height="276" as="geometry"/>
+        </mxCell>
+        <mxCell id="fact" value="&lt;b&gt;sales_fact&lt;/b&gt;&lt;hr&gt;PK order_id&lt;br&gt;PK order_item_id&lt;br&gt;FK customer_key&lt;br&gt;FK product_key&lt;br&gt;FK sale_date&lt;br&gt;revenue" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=5;fontSize=16;fillColor=#dceee3;strokeColor=#4c8163;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="362" y="138" width="227" height="169" as="geometry"/>
+        </mxCell>
+        <mxCell id="product" value="&lt;b&gt;dim_product&lt;/b&gt;&lt;hr&gt;PK product_key&lt;br&gt;UQ product_id&lt;br&gt;product_name&lt;br&gt;product_brand&lt;br&gt;category_name&lt;br&gt;category_group" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=5;fontSize=16;fillColor=#eaf3fd;strokeColor=#527eaa;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="658" y="78" width="276" height="169" as="geometry"/>
+        </mxCell>
+        <mxCell id="date" value="&lt;b&gt;dim_date&lt;/b&gt;&lt;hr&gt;PK full_date&lt;br&gt;year&lt;br&gt;quarter&lt;br&gt;month&lt;br&gt;month_start" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=5;fontSize=16;fillColor=#eaf3fd;strokeColor=#527eaa;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="658" y="260" width="276" height="148" as="geometry"/>
+        </mxCell>
+        <mxCell id="customer-fact" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.4615;startArrow=ERone;endArrow=ERmany;strokeColor=#486583;strokeWidth=2;" edge="1" source="customer" target="fact" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="product-fact" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0;exitY=0.5;entryX=1;entryY=0.145;startArrow=ERone;endArrow=ERmany;strokeColor=#486583;strokeWidth=2;" edge="1" source="product" target="fact" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="date-fact" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0;exitY=0.2;entryX=1;entryY=0.897;startArrow=ERone;endArrow=ERmany;strokeColor=#486583;strokeWidth=2;" edge="1" source="date" target="fact" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="etl-title" value="ETL · журнал і карантин" style="text;html=1;align=left;verticalAlign=middle;fontSize=20;fontStyle=1;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="24" y="386" width="560" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="log" value="&lt;b&gt;etl_log&lt;/b&gt;&lt;hr&gt;PK run_id&lt;br&gt;step, status&lt;br&gt;started_at, finished_at&lt;br&gt;rows_read, rows_written&lt;br&gt;rows_deleted, rows_rejected&lt;br&gt;error_message" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=5;fontSize=16;fillColor=#f5f1e6;strokeColor=#9e864f;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="24" y="428" width="269" height="169" as="geometry"/>
+        </mxCell>
+        <mxCell id="rejected" value="&lt;b&gt;rejected_rows&lt;/b&gt;&lt;hr&gt;PK order_id&lt;br&gt;PK order_item_id&lt;br&gt;FK run_id&lt;br&gt;reason&lt;br&gt;raw_row" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=10;spacingTop=5;fontSize=16;fillColor=#f5f1e6;strokeColor=#9e864f;fontColor=#172b44;" vertex="1" parent="1">
+          <mxGeometry x="362" y="428" width="227" height="148" as="geometry"/>
+        </mxCell>
+        <mxCell id="log-rejected" style="edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=1;exitY=0.5;entryX=0;entryY=0.571;startArrow=ERone;endArrow=ERmany;strokeColor=#486583;strokeWidth=2;" edge="1" source="log" target="rejected" parent="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="legend" value="PK — первинний ключ · FK — зовнішній ключ · UQ — унікальний ключ · зв’язки 1:N" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;fontColor=#486583;" vertex="1" parent="1">
+          <mxGeometry x="24" y="620" width="910" height="26" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

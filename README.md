@@ -28,6 +28,8 @@ CSV завантажити в `data/raw/`
 | `02_analytics` | Віконні функції, рекурсивний CTE, `GROUP BY CUBE` | 
 | `03_data_lake` | SQL-підготовка даних для експорту та ноутбук Google Colab `03_csv_parquet.ipynb` (CSV → Parquet, партиціювання та стиснення) | 
 | `04_etl` | Еталонні SQL-запити та ноутбуки Google Colab: `04_batch.ipynb` (місячний дохід) і `04_struct_stream.ipynb` (Structured Streaming із `tumbling window` + `watermark`) | 
+| `05_dwh` | SQL-скрипти для зіркової схеми, SCD 2 і завантаження даних, [ERD](05_dwh/erd.drawio) |
+| `06_access` | SQL-скрипт для створення ролей `admin`, `analyst`, `etl_user` |
 | `data/raw` | CSV з Kaggle (не комітяться) | 
 | `data/lake_export` | Експортовані CSV з PostgreSQL (не комітяться) | 
 | `data/lake` | Партиційовані Parquet-файли Data Lake (не комітяться) | 
@@ -82,3 +84,33 @@ cmd /c "docker exec -i stcdp-project-db psql -U project -d project -c \"\copy (S
      ```
 2. **Потокова обробка (Spark Structured Streaming):**
    * Відкрийте **`04_etl/04_struct_stream.ipynb`** у **Google Colab** та запустіть комірки для імітації потоку замовлень у реальному часі з агрегацією у часовому вікні (`tumbling window`) та `watermark`.
+
+### 5. Моделювання сховища (DWH)
+
+1. Після завантаження OLTP і побудови категорій створіть зіркову схему та функцію завантаження:
+   ```
+   docker exec -it stcdp-project-db psql -U project -d project -v ON_ERROR_STOP=1 -f //work/05_dwh/01_schema.sql -f //work/05_dwh/02_etl.sql
+   ```
+2. Завантажте дані у сховище:
+   ```
+   docker exec -it stcdp-project-db psql -U project -d project -v ON_ERROR_STOP=1 -f //work/05_dwh/03_load.sql
+   ```
+3. Для повторного завантаження виконайте ту саму команду. Результати запусків є в `dwh.etl_log`, відхилені рядки — у `dwh.rejected_rows`. У разі помилки `03_load.sql` повертає ненульовий код завершення.
+
+### 6. Ролі та доступ
+
+1. Налаштуйте ролі `admin`, `analyst` і `etl_user`. Після перебудови OLTP виконайте цей скрипт ще раз, щоб відновити права на джерела:
+   ```
+   docker exec -it stcdp-project-db psql -U project -d project -v ON_ERROR_STOP=1 -f //work/06_access/01_roles.sql
+   ```
+2. **Перевірка прав через `SET ROLE`:**
+   * Прочитайте факт від імені **`analyst`**:
+     ```
+     docker exec -it stcdp-project-db psql -U project -d project -c "SET ROLE analyst; SELECT count(*) AS sales_lines, sum(revenue) AS revenue FROM dwh.sales_fact;"
+     ```
+   * Запустіть завантаження від імені **`etl_user`**:
+     ```
+     docker exec -it stcdp-project-db psql -U project -d project -v ON_ERROR_STOP=1 -c "SET ROLE etl_user" -f //work/05_dwh/03_load.sql
+     ```
+
+Для підключення Power BI до PostgreSQL (`localhost:5433`, база `project`) надайте роль `analyst` окремому користувачеві з `LOGIN`.
