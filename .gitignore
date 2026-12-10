@@ -1,2 +1,9 @@
 data/raw/*.csv
 data/lake_export/*csv
+
+.env
+.venv/
+__pycache__/
+*.pyc
+spark-warehouse/
+metastore_db/
