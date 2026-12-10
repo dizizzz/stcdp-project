@@ -30,6 +30,7 @@ CSV завантажити в `data/raw/`
 | `04_etl` | Еталонні SQL-запити та ноутбуки Google Colab: `04_batch.ipynb` (місячний дохід) і `04_struct_stream.ipynb` (Structured Streaming із `tumbling window` + `watermark`) | 
 | `05_dwh` | SQL-скрипти для зіркової схеми, SCD 2 і завантаження даних, [ERD](05_dwh/erd.drawio) |
 | `06_access` | SQL-скрипт для створення ролей `admin`, `analyst`, `etl_user` |
+| [`07_orchestration`](07_orchestration) | Python-оркестратор кроків 3–6, оновлення вітрини звітності та залежності |
 | `data/raw` | CSV з Kaggle (не комітяться) | 
 | `data/lake_export` | Експортовані CSV з PostgreSQL (не комітяться) | 
 | `data/lake` | Партиційовані Parquet-файли Data Lake (не комітяться) | 
@@ -114,3 +115,64 @@ cmd /c "docker exec -i stcdp-project-db psql -U project -d project -c \"\copy (S
      ```
 
 Для підключення Power BI до PostgreSQL (`localhost:5433`, база `project`) надайте роль `analyst` окремому користувачеві з `LOGIN`.
+
+### 7. Оркестрація процесу
+
+[`07_orchestration/pipeline.py`](07_orchestration/pipeline.py) об’єднує кроки 3–6 в один послідовний запуск. Підготуйте PostgreSQL і завантажте OLTP-дані з категоріями за кроком 1. Для запуску потрібні Python 3.11 і JDK 17.
+
+У PowerShell з кореня репозиторію створіть віртуальне середовище, встановіть залежності й налаштуйте підключення до PostgreSQL у `.env`.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\07_orchestration\requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Перевірте відповідність параметрів `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` і `DB_PASSWORD` локальній базі та запустіть конвеєр.
+
+```powershell
+.\.venv\Scripts\python.exe .\07_orchestration\pipeline.py
+```
+
+| Етап у `dwh.etl_log` | Результат |
+| --- | --- |
+| `export_csv` | Експорт таблиць `orders`, `order_items`, `order_payments`, `products` і `categories` у `data/lake_export/`. |
+| `create_data_lake` | Збереження Parquet із кодеком Snappy в `data/lake/` і партиціювання замовлень за місяцем купівлі. |
+| `spark_batch` | Розрахунок місячного доходу за доставленими замовленнями та збереження результату в Parquet. |
+| `spark_streaming` | Імітація нових замовлень із 10-секундними вікнами та watermark 15 секунд. Агрегати виводяться в консоль. |
+| `load_dwh` | Завантаження сховища через `dwh.load_sales()`. |
+| `configure_roles` | Налаштування ролей і прав доступу скриптом `06_access/01_roles.sql`. |
+| `refresh_reporting` | Створення й оновлення матеріалізованого подання `dwh.monthly_revenue`, яке містить дохід і кількість унікальних замовлень за місяць. |
+
+Під час виконання етап має статус `running`. Після завершення оркестратор записує `success` або `failed`, час завершення та, за наявності, повідомлення про помилку. Після помилки наступні етапи не запускаються. Наприкінці успішного запуску в консолі з’являється `PIPELINE COMPLETED SUCCESSFULLY`.
+
+Перевірте сім останніх записів оркестратора та результат оновлення вітрини.
+
+```sql
+SELECT step, status, finished_at, error_message
+FROM dwh.etl_log
+WHERE step IN ('export_csv', 'create_data_lake', 'spark_batch',
+               'spark_streaming', 'load_dwh', 'configure_roles',
+               'refresh_reporting')
+ORDER BY run_id DESC
+LIMIT 7;
+
+SELECT month_start, total_revenue, orders_count
+FROM dwh.monthly_revenue
+ORDER BY month_start DESC
+LIMIT 5;
+```
+
+**Внесок Чечельницької Марини.** Реалізація Python-оркестратора, журналювання етапів і підготовка місячної вітрини звітності.
+
+#### Приклад запуску SQL-етапів
+
+На скриншотах зафіксовано окремий запуск `07_orchestrator/run_pipeline.py`. Скрипт створив схему DWH, підготував ETL, завантажив дані та застосував ролі. Результати цього запуску записано в таблицю `etl_log` зі стовпцем `step_name`.
+
+![Запуск SQL-сценарію в терміналі. Усі чотири етапи мають статус SUCCESS.](07_orchestration/images/sql-pipeline-run.png)
+
+Запуск SQL-сценарію в терміналі. Усі чотири етапи мають статус SUCCESS.
+
+![Журнал SQL-сценарію. Час початку, час завершення та статус кожного етапу.](07_orchestration/images/sql-pipeline-log.png)
+
+Журнал SQL-сценарію. Час початку, час завершення та статус кожного етапу.
