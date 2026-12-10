@@ -1,0 +1,335 @@
+{
+  "name": "STCDP Sales",
+  "compatibilityLevel": 1601,
+  "model": {
+    "culture": "en-US",
+    "sourceQueryCulture": "en-US",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "dataAccessOptions": {
+      "legacyRedirects": true,
+      "returnErrorValuesAsNull": true
+    },
+    "tables": [
+      {
+        "name": "Sales",
+        "columns": [
+          {
+            "name": "Sale Date",
+            "sourceColumn": "month_start",
+            "dataType": "dateTime",
+            "summarizeBy": "none",
+            "isHidden": true,
+            "formatString": "yyyy-MM-dd"
+          },
+          {
+            "name": "Category",
+            "sourceColumn": "category",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Amount",
+            "sourceColumn": "revenue",
+            "dataType": "decimal",
+            "summarizeBy": "none",
+            "isHidden": true,
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Sales",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = PostgreSQL.Database(\"localhost:5432\", \"project\", [CreateNavigationProperties = false]),",
+                "    Warehouse = Source{[Schema = \"dwh\", Item = \"bi_monthly_category_cache\"]}[Data],",
+                "    Selected = Table.SelectColumns(Warehouse, {\"month_start\", \"category\", \"revenue\"})",
+                "in Selected"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "Revenue",
+            "expression": "SUM('Sales'[Amount])",
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00",
+            "description": "Виручка за позиціями доставлених замовлень."
+          },
+          {
+            "name": "Orders",
+            "expression": [
+              "VAR SelectedYear = SELECTEDVALUE('Calendar'[Year], 0)",
+              "RETURN CALCULATE(MAX('Order Totals'[Orders]), 'Order Totals'[Report Year] = SelectedYear)"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "Customer Revenue",
+            "expression": [
+              "VAR SelectedYear = SELECTEDVALUE('Calendar'[Year], 0)",
+              "RETURN CALCULATE(SUM('Customers'[Amount]), 'Customers'[Report Year] = SelectedYear)"
+            ],
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00"
+          },
+          {
+            "name": "Product Revenue",
+            "expression": [
+              "VAR SelectedYear = SELECTEDVALUE('Calendar'[Year], 0)",
+              "RETURN CALCULATE(SUM('Products'[Amount]), 'Products'[Report Year] = SelectedYear)"
+            ],
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00"
+          },
+          {
+            "name": "Prior Year",
+            "expression": "CALCULATE([Revenue], DATEADD('Calendar'[Date], -1, YEAR))",
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00"
+          },
+          {
+            "name": "YoY",
+            "expression": "DIVIDE([Revenue] - [Prior Year], [Prior Year])",
+            "formatString": "0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "Latest Month YoY",
+            "expression": [
+              "VAR LastSale = MAX('Sales'[Sale Date])",
+              "VAR EndCurrent = EOMONTH(LastSale, 0)",
+              "VAR EndPrior = EOMONTH(LastSale, -12)",
+              "VAR CurrentRevenue = CALCULATE([Revenue], FILTER(ALL('Calendar'), 'Calendar'[Date] > EOMONTH(EndCurrent, -1) && 'Calendar'[Date] <= EndCurrent))",
+              "VAR PriorRevenue = CALCULATE([Revenue], FILTER(ALL('Calendar'), 'Calendar'[Date] > EOMONTH(EndPrior, -1) && 'Calendar'[Date] <= EndPrior))",
+              "RETURN IF(NOT ISBLANK(LastSale), DIVIDE(CurrentRevenue - PriorRevenue, PriorRevenue))"
+            ],
+            "formatString": "0.0%;-0.0%;0.0%",
+            "description": "Порівняння останнього місяця з продажами в поточній вибірці з тим самим місяцем попереднього року."
+          },
+          {
+            "name": "Scenario Discount",
+            "expression": "SELECTEDVALUE('Scenario'[Discount], 0)",
+            "formatString": "0%"
+          },
+          {
+            "name": "Scenario Revenue",
+            "expression": "[Revenue] * (1 - [Scenario Discount])",
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00",
+            "description": "Виручка після умовної знижки за сталого обсягу продажів."
+          }
+        ]
+      },
+      {
+        "name": "Calendar",
+        "columns": [
+          {
+            "name": "Date",
+            "sourceColumn": "full_date",
+            "dataType": "dateTime",
+            "summarizeBy": "none",
+            "formatString": "yyyy-MM-dd",
+            "isKey": true
+          },
+          {
+            "name": "Year",
+            "sourceColumn": "year",
+            "dataType": "int64",
+            "summarizeBy": "none",
+            "formatString": "0"
+          },
+          {
+            "name": "Month",
+            "sourceColumn": "month_start",
+            "dataType": "dateTime",
+            "summarizeBy": "none",
+            "formatString": "yyyy-MM"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Calendar",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = PostgreSQL.Database(\"localhost:5432\", \"project\", [CreateNavigationProperties = false]),",
+                "    Warehouse = Source{[Schema = \"dwh\", Item = \"dim_date\"]}[Data],",
+                "    Selected = Table.SelectColumns(Warehouse, {\"full_date\", \"year\", \"month_start\"})",
+                "in Selected"
+              ]
+            }
+          }
+        ],
+        "dataCategory": "Time"
+      },
+      {
+        "name": "Order Totals",
+        "columns": [
+          {
+            "name": "Report Year",
+            "sourceColumn": "report_year",
+            "dataType": "int64",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "Orders",
+            "sourceColumn": "orders",
+            "dataType": "int64",
+            "summarizeBy": "none",
+            "isHidden": true
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Order Totals",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = PostgreSQL.Database(\"localhost:5432\", \"project\", [CreateNavigationProperties = false]),",
+                "    Warehouse = Source{[Schema = \"dwh\", Item = \"bi_order_totals_cache\"]}[Data],",
+                "    Selected = Table.SelectColumns(Warehouse, {\"report_year\", \"orders\"})",
+                "in Selected"
+              ]
+            }
+          }
+        ],
+        "isHidden": true
+      },
+      {
+        "name": "Customers",
+        "columns": [
+          {
+            "name": "Report Year",
+            "sourceColumn": "report_year",
+            "dataType": "int64",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "Customer ID",
+            "sourceColumn": "customer_id",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Amount",
+            "sourceColumn": "revenue",
+            "dataType": "decimal",
+            "summarizeBy": "none",
+            "isHidden": true,
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Customers",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = PostgreSQL.Database(\"localhost:5432\", \"project\", [CreateNavigationProperties = false]),",
+                "    Warehouse = Source{[Schema = \"dwh\", Item = \"bi_top_customers_cache\"]}[Data],",
+                "    Selected = Table.SelectColumns(Warehouse, {\"report_year\", \"customer_id\", \"revenue\"})",
+                "in Selected"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Products",
+        "columns": [
+          {
+            "name": "Report Year",
+            "sourceColumn": "report_year",
+            "dataType": "int64",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "Product",
+            "sourceColumn": "product",
+            "dataType": "string",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "Amount",
+            "sourceColumn": "revenue",
+            "dataType": "decimal",
+            "summarizeBy": "none",
+            "isHidden": true,
+            "formatString": "\"$\"#,0.00;(\"$\"#,0.00);\"$\"0.00"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Products",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = PostgreSQL.Database(\"localhost:5432\", \"project\", [CreateNavigationProperties = false]),",
+                "    Warehouse = Source{[Schema = \"dwh\", Item = \"bi_top_products_cache\"]}[Data],",
+                "    Selected = Table.SelectColumns(Warehouse, {\"report_year\", \"product\", \"revenue\"})",
+                "in Selected"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Scenario",
+        "columns": [
+          {
+            "name": "Discount",
+            "sourceColumn": "Discount",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "formatString": "0%"
+          }
+        ],
+        "annotations": [
+          {
+            "name": "PBI_IsParameter",
+            "value": "True"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "Scenario",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": "Table.FromColumns({List.Transform({0..6}, each _ * 0.05)}, type table [Discount = number])"
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "4a13ce0a-0868-5ae8-babe-71254891fac3",
+        "fromTable": "Sales",
+        "fromColumn": "Sale Date",
+        "toTable": "Calendar",
+        "toColumn": "Date"
+      }
+    ],
+    "annotations": [
+      {
+        "name": "__PBI_TimeIntelligenceEnabled",
+        "value": "0"
+      },
+      {
+        "name": "PBI_QueryOrder",
+        "value": "[\"Sales\", \"Calendar\", \"Order Totals\", \"Customers\", \"Products\", \"Scenario\"]"
+      }
+    ]
+  }
+}
